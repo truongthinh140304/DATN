@@ -1,24 +1,3 @@
-/*
- * Smart Parking Gate Barrier Controller - Arduino Uno R3
- *
- * So do dau noi phan cung:
- *   - D4  -> Day tin hieu (cam) cua Servo SG90
- *   - D2  -> Cam bien hong ngoai IR1 (du phong truoc barie)
- *   - D3  -> Cam bien hong ngoai IR2 (du phong sau barie)
- *   - GND -> Noi chung mass (GND) voi Breadboard / Adapter 5V DC / Servo SG90
- *   - Adapter 5V DC (+) -> Breadboard (+) -> Day do VCC cua Servo SG90
- *
- * Giao thuc Serial (9600 baud, ket thuc bang '\n'):
- *   Nhan tu PC:
- *     PING          -> Tra ve "PONG"
- *     OPEN          -> Mo barie trong 5000 ms (mac dinh), tra ve "ACK:OPEN"
- *     OPEN:<ms>     -> Mo barie trong <ms> mili-giay (1000..30000), tra ve "ACK:OPEN"
- *     CLOSE         -> Dong barie ngay lap tuc, tra ve "ACK:CLOSE"
- *     STATUS        -> Tra ve "STATUS:OPEN" hoac "STATUS:CLOSED"
- *   Su kien gui ve PC:
- *     READY:GATE_CONTROLLER
- *     EVENT:CLOSED
- */
 
 #include <Servo.h>
 
