@@ -33,6 +33,21 @@ enum PaymentStatus {
   PAID
 }
 
+enum PaymentType {
+  BOOKING
+  OVERSTAY_PENALTY
+}
+
+enum PaymentTransactionStatus {
+  PENDING
+  PAID
+  EXPIRED
+  CANCELLED
+  UNDERPAID
+  PAID_LATE_REFUND_REQUIRED
+  REFUNDED
+}
+
 enum SessionStatus {
   ACTIVE
   COMPLETED
@@ -80,6 +95,7 @@ model User {
   vehicles     Vehicle[]
   reservations Reservation[]
   sessions     ParkingSession[]
+  payments     Payment[]
   auditLogs    AuditLog[]       @relation("AuditActor")
 
   @@map("users")
@@ -106,14 +122,19 @@ model Vehicle {
 }
 
 model ParkingLot {
-  id          String   @id @default(uuid()) @db.Uuid
-  name        String
-  address     String
-  description String?
-  capacity    Int      @default(20)
-  isActive    Boolean  @default(true) @map("is_active")
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  id                  String   @id @default(uuid()) @db.Uuid
+  name                String
+  address             String
+  description         String?
+  capacity            Int      @default(20)
+  hourlyRate          Int      @default(20000) @map("hourly_rate")
+  overstayRatePerHour Int      @default(30000) @map("overstay_rate_per_hour")
+  gracePeriodMinutes  Int      @default(10) @map("grace_period_minutes")
+  earlyCheckInMinutes Int      @default(10) @map("early_check_in_minutes")
+  paymentHoldMinutes  Int      @default(10) @map("payment_hold_minutes")
+  isActive            Boolean  @default(true) @map("is_active")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
 
   reservations Reservation[]
   sessions     ParkingSession[]
@@ -123,55 +144,106 @@ model ParkingLot {
 }
 
 model Reservation {
-  id            String            @id @default(uuid()) @db.Uuid
-  userId        String            @map("user_id") @db.Uuid
-  vehicleId     String            @map("vehicle_id") @db.Uuid
-  lotId         String            @map("lot_id") @db.Uuid
-  status        ReservationStatus @default(CONFIRMED)
-  paymentStatus PaymentStatus     @default(NOT_REQUIRED) @map("payment_status")
-  startsAt      DateTime          @map("starts_at")
-  expiresAt     DateTime          @map("expires_at")
-  cancelledAt   DateTime?         @map("cancelled_at")
-  checkedInAt   DateTime?         @map("checked_in_at")
-  completedAt   DateTime?         @map("completed_at")
-  createdAt     DateTime          @default(now()) @map("created_at")
-  updatedAt     DateTime          @updatedAt @map("updated_at")
+  id                 String            @id @default(uuid()) @db.Uuid
+  userId             String            @map("user_id") @db.Uuid
+  vehicleId          String            @map("vehicle_id") @db.Uuid
+  lotId              String            @map("lot_id") @db.Uuid
+  status             ReservationStatus @default(PENDING)
+  paymentStatus      PaymentStatus     @default(UNPAID) @map("payment_status")
+  durationHours      Int               @default(1) @map("duration_hours")
+  hourlyRateSnapshot Int               @default(20000) @map("hourly_rate_snapshot")
+  totalAmount        Int               @default(0) @map("total_amount")
+  isImmediate        Boolean           @default(false) @map("is_immediate")
+  startsAt           DateTime          @map("starts_at")
+  expiresAt          DateTime          @map("expires_at")
+  paymentExpiresAt   DateTime?         @map("payment_expires_at")
+  cancelledAt        DateTime?         @map("cancelled_at")
+  checkedInAt        DateTime?         @map("checked_in_at")
+  completedAt        DateTime?         @map("completed_at")
+  createdAt          DateTime          @default(now()) @map("created_at")
+  updatedAt          DateTime          @updatedAt @map("updated_at")
 
-  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  vehicle Vehicle         @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
-  lot     ParkingLot      @relation(fields: [lotId], references: [id], onDelete: Restrict)
-  session ParkingSession?
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vehicle  Vehicle         @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  lot      ParkingLot      @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  session  ParkingSession?
+  payments Payment[]
 
   @@index([userId])
   @@index([vehicleId])
   @@index([lotId])
   @@index([status])
+  @@index([lotId, status, startsAt, expiresAt])
   @@map("reservations")
 }
 
 model ParkingSession {
-  id            String        @id @default(uuid()) @db.Uuid
-  userId        String        @map("user_id") @db.Uuid
-  vehicleId     String        @map("vehicle_id") @db.Uuid
-  lotId         String        @map("lot_id") @db.Uuid
-  reservationId String?       @unique @map("reservation_id") @db.Uuid
-  status        SessionStatus @default(ACTIVE)
-  checkedInAt   DateTime      @default(now()) @map("checked_in_at")
-  checkedOutAt  DateTime?     @map("checked_out_at")
-  notes         String?
-  createdAt     DateTime      @default(now()) @map("created_at")
-  updatedAt     DateTime      @updatedAt @map("updated_at")
+  id              String        @id @default(uuid()) @db.Uuid
+  userId          String        @map("user_id") @db.Uuid
+  vehicleId       String        @map("vehicle_id") @db.Uuid
+  lotId           String        @map("lot_id") @db.Uuid
+  reservationId   String?       @unique @map("reservation_id") @db.Uuid
+  status          SessionStatus @default(ACTIVE)
+  checkedInAt     DateTime      @default(now()) @map("checked_in_at")
+  checkedOutAt    DateTime?     @map("checked_out_at")
+  overstayMinutes Int           @default(0) @map("overstay_minutes")
+  overstayFee     Int           @default(0) @map("overstay_fee")
+  overstayPaidAt  DateTime?     @map("overstay_paid_at")
+  lastGateId      String?       @map("last_gate_id")
+  notes           String?
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
 
   user        User         @relation(fields: [userId], references: [id], onDelete: Restrict)
   vehicle     Vehicle      @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
   lot         ParkingLot   @relation(fields: [lotId], references: [id], onDelete: Restrict)
   reservation Reservation? @relation(fields: [reservationId], references: [id], onDelete: SetNull)
+  payments    Payment[]
 
   @@index([userId])
   @@index([vehicleId])
   @@index([lotId])
   @@index([status])
   @@map("parking_sessions")
+}
+
+model Payment {
+  id                 String                   @id @default(uuid()) @db.Uuid
+  paymentCode        String                   @unique @map("payment_code")
+  receiptNumber      String?                  @unique @map("receipt_number")
+  type               PaymentType
+  status             PaymentTransactionStatus @default(PENDING)
+  userId             String                   @map("user_id") @db.Uuid
+  reservationId      String?                  @map("reservation_id") @db.Uuid
+  sessionId          String?                  @map("session_id") @db.Uuid
+  amount             Int
+  paidAmount         Int?                     @map("paid_amount")
+  currency           String                   @default("VND")
+  provider           String                   @default("SEPAY")
+  sepayTransactionId String?                  @unique @map("sepay_transaction_id")
+  bankGateway        String?                  @map("bank_gateway")
+  bankAccountNumber  String?                  @map("bank_account_number")
+  referenceCode      String?                  @map("reference_code")
+  transferContent    String?                  @map("transfer_content")
+  qrUrl              String?                  @map("qr_url")
+  expiresAt          DateTime?                @map("expires_at")
+  paidAt             DateTime?                @map("paid_at")
+  resolvedAt         DateTime?                @map("resolved_at")
+  resolvedBy         String?                  @map("resolved_by") @db.Uuid
+  resolveNote        String?                  @map("resolve_note")
+  metadata           Json?
+  createdAt          DateTime                 @default(now()) @map("created_at")
+  updatedAt          DateTime                 @updatedAt @map("updated_at")
+
+  user        User            @relation(fields: [userId], references: [id], onDelete: Restrict)
+  reservation Reservation?    @relation(fields: [reservationId], references: [id], onDelete: SetNull)
+  session     ParkingSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([reservationId])
+  @@index([sessionId])
+  @@index([status])
+  @@map("payments")
 }
 
 model GateEvent {
@@ -187,8 +259,10 @@ model GateEvent {
   plateNormalized String?         @map("plate_normalized")
   ocrConfidence   Float?          @map("ocr_confidence")
   plateSamples    Int             @default(0) @map("plate_samples")
+  imageUrl        String?         @map("image_url")
   reservationId   String?         @map("reservation_id") @db.Uuid
   sessionId       String?         @map("session_id") @db.Uuid
+  paymentId       String?         @map("payment_id") @db.Uuid
   actorId         String?         @map("actor_id") @db.Uuid
   metadata        Json?
   occurredAt      DateTime        @default(now()) @map("occurred_at")

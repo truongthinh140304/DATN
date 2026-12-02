@@ -1,13 +1,23 @@
 import { Router } from "express";
+import { z } from "zod";
 import { prisma } from "../../config/prisma.js";
 import { requireAuth, requireRole } from "../../middleware/auth.js";
-import { asyncHandler, pagination } from "../../utils/http.js";
+import { AppError, asyncHandler, pagination } from "../../utils/http.js";
 import { listQuery, lotBody, uuidParam } from "../../utils/schemas.js";
-import { expireStaleReservations } from "./parking.service.js";
+import {
+  expireStaleReservations,
+  getLotUsage,
+  getPeakLotUsageForWindow,
+} from "./parking.service.js";
 
 export const parkingRouter = Router();
 
 parkingRouter.use(requireAuth);
+
+const availabilityQuery = z.object({
+  startsAt: z.coerce.date().optional(),
+  durationHours: z.coerce.number().int().min(1).max(24).default(2),
+});
 
 parkingRouter.get(
   "/lots",
@@ -35,48 +45,22 @@ parkingRouter.get(
         }),
         tx.parkingLot.count({ where }),
       ]);
-      const lotIds = lots.map((lot) => lot.id);
-      const [reservationCounts, sessionCounts] = lotIds.length
-        ? await Promise.all([
-            tx.reservation.groupBy({
-              by: ["lotId"],
-              where: {
-                lotId: { in: lotIds },
-                status: { in: ["PENDING", "CONFIRMED"] },
-                expiresAt: { gt: now },
-              },
-              _count: { _all: true },
-            }),
-            tx.parkingSession.groupBy({
-              by: ["lotId"],
-              where: {
-                lotId: { in: lotIds },
-                status: "ACTIVE",
-              },
-              _count: { _all: true },
-            }),
-          ])
-        : [[], []];
 
-      const reservationMap = new Map(
-        reservationCounts.map((item) => [item.lotId, item._count._all]),
+      const items = await Promise.all(
+        lots.map(async (lot) => {
+          const usage = await getLotUsage(
+            tx,
+            lot.id,
+            lot.capacity,
+            now,
+            lot.gracePeriodMinutes,
+          );
+          return {
+            ...lot,
+            ...usage,
+          };
+        }),
       );
-      const sessionMap = new Map(
-        sessionCounts.map((item) => [item.lotId, item._count._all]),
-      );
-
-      const items = lots.map((lot) => {
-        const activeReservations = reservationMap.get(lot.id) ?? 0;
-        const activeSessions = sessionMap.get(lot.id) ?? 0;
-        const usedSlots = activeReservations + activeSessions;
-        return {
-          ...lot,
-          activeReservations,
-          activeSessions,
-          usedSlots,
-          availableSlots: Math.max(0, lot.capacity - usedSlots),
-        };
-      });
       return { items, total };
     });
 
@@ -86,6 +70,58 @@ parkingRouter.get(
       pageSize: page.pageSize,
       total: result.total,
     });
+  }),
+);
+
+parkingRouter.get(
+  "/lots/:id/availability",
+  asyncHandler(async (req, res) => {
+    const { id } = uuidParam.parse(req.params);
+    const query = availabilityQuery.parse(req.query);
+    const now = new Date();
+    const startsAt = query.startsAt ?? now;
+    const expiresAt = new Date(
+      startsAt.getTime() + query.durationHours * 60 * 60 * 1000,
+    );
+
+    if (startsAt.getTime() < now.getTime() - 5 * 60 * 1000) {
+      throw new AppError(400, "Start time cannot be in the past");
+    }
+
+    const result = await prisma.$transaction(async (tx) => {
+      await expireStaleReservations(tx, now, { lotId: id });
+      const lot = await tx.parkingLot.findUniqueOrThrow({ where: { id } });
+      const usage = await getPeakLotUsageForWindow(
+        tx,
+        lot.id,
+        lot.capacity,
+        startsAt,
+        expiresAt,
+        now,
+        undefined,
+        lot.gracePeriodMinutes,
+      );
+      const totalAmount = query.durationHours * lot.hourlyRate;
+      return {
+        lotId: lot.id,
+        lotName: lot.name,
+        isActive: lot.isActive,
+        capacity: lot.capacity,
+        hourlyRate: lot.hourlyRate,
+        overstayRatePerHour: lot.overstayRatePerHour,
+        gracePeriodMinutes: lot.gracePeriodMinutes,
+        paymentHoldMinutes: lot.paymentHoldMinutes,
+        startsAt: startsAt.toISOString(),
+        expiresAt: expiresAt.toISOString(),
+        durationHours: query.durationHours,
+        totalAmount,
+        peakUsedSlots: usage.peakUsedSlots,
+        availableSlots: usage.availableSlots,
+        isAvailable: lot.isActive && usage.availableSlots > 0,
+      };
+    });
+
+    return res.json(result);
   }),
 );
 
@@ -99,6 +135,7 @@ parkingRouter.post(
       lot: {
         ...lot,
         activeReservations: 0,
+        totalUpcomingReservations: 0,
         activeSessions: 0,
         usedSlots: 0,
         availableSlots: lot.capacity,
@@ -112,9 +149,24 @@ parkingRouter.patch(
   requireRole("ADMIN"),
   asyncHandler(async (req, res) => {
     const { id } = uuidParam.parse(req.params);
-    const lot = await prisma.parkingLot.update({
-      where: { id },
-      data: lotBody.partial().parse(req.body),
+    const patch = lotBody.partial().parse(req.body);
+    const now = new Date();
+    const lot = await prisma.$transaction(async (tx) => {
+      await expireStaleReservations(tx, now, { lotId: id });
+      const current = await tx.parkingLot.findUniqueOrThrow({ where: { id } });
+      if (patch.capacity !== undefined && patch.capacity < current.capacity) {
+        const usage = await getLotUsage(tx, id, current.capacity, now);
+        if (patch.capacity < usage.usedSlots) {
+          throw new AppError(
+            409,
+            "Parking lot capacity cannot be smaller than active vehicles and reservations",
+          );
+        }
+      }
+      return tx.parkingLot.update({
+        where: { id },
+        data: patch,
+      });
     });
     return res.json({ lot });
   }),

@@ -59,7 +59,7 @@ export function RegisterPage() {
         email: form.email.trim(),
         password: form.password,
       });
-      window.history.replaceState({}, "", "/dashboard");
+      window.history.replaceState({}, "", "/app/book");
       window.dispatchEvent(new PopStateEvent("popstate"));
     } catch (error) {
       setRequestError(friendlyError(error));

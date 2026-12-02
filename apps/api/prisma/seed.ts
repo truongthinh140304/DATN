@@ -30,10 +30,10 @@ async function main() {
 
   const user = await prisma.user.upsert({
     where: { email: userEmail },
-    update: { fullName: "Người dùng", role: "USER" },
+    update: { fullName: "Nguyễn Văn An", role: "USER" },
     create: {
       email: userEmail,
-      fullName: "Người dùng",
+      fullName: "Nguyễn Văn An",
       role: "USER",
       passwordHash: await bcrypt.hash(userPassword, 12),
     },
@@ -42,26 +42,38 @@ async function main() {
   const demoPlate = "30A-12345";
   await prisma.vehicle.upsert({
     where: { plateNormalized: normalizePlate(demoPlate) },
-    update: {},
+    update: { type: "CAR" },
     create: {
       ownerId: user.id,
       plateNumber: demoPlate,
       plateNormalized: normalizePlate(demoPlate),
       type: "CAR",
       brand: "Toyota",
-      color: "White",
+      color: "Trắng",
     },
   });
 
   await prisma.parkingLot.upsert({
     where: { id: "11111111-1111-4111-8111-111111111111" },
-    update: {},
+    update: {
+      hourlyRate: 20000,
+      overstayRatePerHour: 30000,
+      gracePeriodMinutes: 10,
+      earlyCheckInMinutes: 10,
+      paymentHoldMinutes: 10,
+    },
     create: {
       id: "11111111-1111-4111-8111-111111111111",
-      name: "Bãi xe thông minh · Cổng chính",
-      address: "Khuôn viên bãi xe mô hình DATN",
-      description: "Bãi giữ xe ô tô dùng camera đọc biển số và barie Arduino",
+      name: "Bãi đỗ ô tô thông minh · Cổng chính",
+      address: "Khuôn viên bãi xe mô hình IoT ESP32-CAM",
+      description:
+        "Bãi giữ xe ô tô đặt chỗ trực tuyến, thanh toán SePay VietQR và mở barie tự động bằng ESP32-CAM.",
       capacity: 20,
+      hourlyRate: 20000,
+      overstayRatePerHour: 30000,
+      gracePeriodMinutes: 10,
+      earlyCheckInMinutes: 10,
+      paymentHoldMinutes: 10,
     },
   });
 

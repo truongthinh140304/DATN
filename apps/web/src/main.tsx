@@ -1,17 +1,14 @@
-﻿import React from "react";
+import React from "react";
 import ReactDOM from "react-dom/client";
 import { CircleParking, LoaderCircle } from "lucide-react";
 import { AuthProvider, useAuth } from "./auth";
-import { DashboardPage } from "./pages/DashboardPage";
+import { AdminConsole } from "./pages/admin/AdminConsole";
 import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
-import "./styles.css";
+import { UserPortal } from "./pages/user/UserPortal";
 import { RealtimeProvider } from "./realtime";
-
-function navigate(path: string) {
-  window.history.replaceState({}, "", path);
-  window.dispatchEvent(new PopStateEvent("popstate"));
-}
+import "./styles.css";
+import { navigate } from "./utils/format";
 
 function App() {
   const { user, checkingSession } = useAuth();
@@ -25,15 +22,23 @@ function App() {
 
   React.useEffect(() => {
     if (checkingSession) return;
-    if (path.startsWith("/dashboard") && !user) navigate("/login");
-    if ((path === "/login" || path === "/register") && user)
-      navigate("/dashboard");
-    if (
-      !["/login", "/register", "/dashboard"].some((route) =>
-        path.startsWith(route),
-      )
-    ) {
-      navigate(user ? "/dashboard" : "/login");
+
+    if (!user) {
+      if (path !== "/login" && path !== "/register") {
+        navigate("/login", true);
+      }
+      return;
+    }
+
+    if (user.role === "ADMIN") {
+      if (!path.startsWith("/admin")) {
+        navigate("/admin/overview", true);
+      }
+      return;
+    }
+
+    if (!path.startsWith("/app")) {
+      navigate("/app/book", true);
     }
   }, [checkingSession, path, user]);
 
@@ -46,9 +51,14 @@ function App() {
       </div>
     );
   }
-  if (path === "/login" && !user) return <LoginPage />;
-  if (path === "/register" && !user) return <RegisterPage />;
-  if (path.startsWith("/dashboard") && user) return <DashboardPage />;
+  if (!user && path === "/login") return <LoginPage />;
+  if (!user && path === "/register") return <RegisterPage />;
+  if (user && user.role === "ADMIN" && path.startsWith("/admin")) {
+    return <AdminConsole path={path} />;
+  }
+  if (user && user.role === "USER" && path.startsWith("/app")) {
+    return <UserPortal path={path} />;
+  }
   return null;
 }
 

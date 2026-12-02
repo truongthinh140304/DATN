@@ -24,49 +24,49 @@ export function AuthLayout({ children }: { children: ReactNode }) {
         </div>
       </section>
 
-      <aside className="auth-visual" aria-label="Minh họa kiểm soát cổng barie">
+      <aside className="auth-visual" aria-label="Minh họa kiểm soát cổng barie IoT">
         <div className="visual-content">
-          <p className="visual-kicker">CỔNG TỰ ĐỘNG · OCR</p>
-          <h2>Đặt chỗ theo biển số, qua cổng không chạm.</h2>
+          <p className="visual-kicker">ESP32-CAM · SEPAY · BARIE TỰ ĐỘNG</p>
+          <h2>Đặt chỗ ô tô trực tuyến, thanh toán SePay, qua cổng tự động.</h2>
           <p>
-            Đăng ký phương tiện và giữ suất đậu theo bãi xe. Camera tại cổng tự
-            động nhận diện biển số và điều khiển barie.
+            Đặt trước khung giờ, quét VietQR SePay nhận biên lai điện tử. Khi xe
+            tới trước thanh chắn, ESP32-CAM nhận diện biển số và tự động mở barie.
           </p>
 
           <div className="parking-preview">
             <div className="parking-preview-head">
-              <span>Cổng chính · Bãi xe trung tâm</span>
+              <span>Cổng chính · Bãi đỗ ô tô IoT</span>
               <span>Sẵn sàng</span>
             </div>
             <div className="preview-grid">
               <PreviewTile
-                code="Camera"
+                code="ESP32-CAM"
                 state="available"
-                label="Quét biển số"
+                label="Chụp biển số"
               />
+              <PreviewTile
+                code="SePay QR"
+                state="reserved"
+                label="Biên lai điện tử"
+              />
+              <PreviewTile code="Barie" state="available" label="Tự động mở 5s" />
               <PreviewTile
                 code="30A-12345"
-                state="reserved"
-                label="Khớp đặt chỗ"
-              />
-              <PreviewTile code="Barie" state="available" label="Mở cổng 5s" />
-              <PreviewTile
-                code="Còn chỗ"
                 state="occupied"
-                label="14 / 20 suất"
+                label="Khớp vé ô tô"
               />
             </div>
           </div>
 
           <div className="preview-legend">
             <span>
-              <CheckCircle2 aria-hidden /> Tự động check-in / out
+              <CheckCircle2 aria-hidden /> Thanh toán &amp; biên lai SePay
             </span>
             <span>
-              <ShieldCheck aria-hidden /> Khớp biển số hợp lệ
+              <ShieldCheck aria-hidden /> Chặn &amp; thu phạt quá giờ
             </span>
             <span>
-              <CarFront aria-hidden /> Barie Arduino Uno
+              <CarFront aria-hidden /> Barie ESP32 tự động
             </span>
           </div>
         </div>

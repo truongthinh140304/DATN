@@ -1,0 +1,75 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-smart_parking}
+      POSTGRES_USER: ${POSTGRES_USER:-smart_parking}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-smart_parking} -d ${POSTGRES_DB:-smart_parking}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  vision:
+    build:
+      context: ..
+      dockerfile: services/vision/Dockerfile
+    restart: unless-stopped
+    environment:
+      VISION_HTTP_HOST: 0.0.0.0
+      VISION_HTTP_PORT: 8000
+    volumes:
+      - vision_cache:/root/.paddlex
+
+  api:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      vision:
+        condition: service_started
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      WEB_ORIGIN: ${WEB_ORIGIN:?Set WEB_ORIGIN e.g. https://parking.yourdomain.com}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-smart_parking}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-smart_parking}?schema=public
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET}
+      JWT_ACCESS_EXPIRES_IN: ${JWT_ACCESS_EXPIRES_IN:-1d}
+      VISION_API_KEY: ${VISION_API_KEY:?Set VISION_API_KEY}
+      VISION_SERVICE_URL: http://vision:8000
+      GATE_REENTRY_COOLDOWN_SECONDS: ${GATE_REENTRY_COOLDOWN_SECONDS:-15}
+      GATE_OCR_MIN_CONFIDENCE: ${GATE_OCR_MIN_CONFIDENCE:-0.65}
+      GATE_MIN_PLATE_SAMPLES: ${GATE_MIN_PLATE_SAMPLES:-1}
+      SEPAY_BANK_CODE: ${SEPAY_BANK_CODE:?Set SEPAY_BANK_CODE}
+      SEPAY_ACCOUNT_NUMBER: ${SEPAY_ACCOUNT_NUMBER:?Set SEPAY_ACCOUNT_NUMBER}
+      SEPAY_ACCOUNT_NAME: ${SEPAY_ACCOUNT_NAME:-SMART PARKING IOT}
+      SEPAY_WEBHOOK_API_KEY: ${SEPAY_WEBHOOK_API_KEY:?Set SEPAY_WEBHOOK_API_KEY}
+      SEPAY_QR_BASE_URL: ${SEPAY_QR_BASE_URL:-https://qr.sepay.vn/img}
+      ENABLE_DEV_PAYMENT_SIMULATION: "false"
+    volumes:
+      - gate_uploads:/app/apps/api/uploads
+
+  web:
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+      args:
+        # Empty base URL uses same-origin Nginx reverse proxy (/api, /socket.io, /uploads)
+        VITE_API_BASE_URL: ""
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "${HTTP_PORT:-80}:80"
+
+volumes:
+  pgdata:
+  gate_uploads:
+  vision_cache:

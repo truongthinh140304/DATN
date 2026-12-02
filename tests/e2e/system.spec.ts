@@ -23,22 +23,27 @@ type E2EFixture = {
 
 let fixture: E2EFixture;
 
-async function login(page: Page, email: string, password: string) {
+async function login(
+  page: Page,
+  email: string,
+  password: string,
+  expectedUrl: RegExp,
+) {
   await page.goto("/login");
   await page.getByRole("textbox", { name: "Email", exact: true }).fill(email);
   await page.locator('input[autocomplete="current-password"]').fill(password);
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-  await expect(page).toHaveURL(/\/dashboard/);
+  await expect(page).toHaveURL(expectedUrl);
   await expect(page.locator(".realtime-badge.connected").first()).toBeVisible();
   await expect(
     page.getByRole("navigation", { name: "Điều hướng chính" }),
   ).toBeVisible();
 }
 
-async function navigate(page: Page, name: string) {
+async function navigateNav(page: Page, name: string) {
   await page
     .getByRole("navigation", { name: "Điều hướng chính" })
-    .getByRole("button", { name, exact: true })
+    .getByRole("button", { name })
     .click();
 }
 
@@ -55,6 +60,9 @@ test.beforeEach(async () => {
       name: lotName,
       address: "Cổng thử nghiệm E2E",
       capacity: 10,
+      hourlyRate: 20000,
+      overstayRatePerHour: 30000,
+      gracePeriodMinutes: 10,
       isActive: true,
     },
   });
@@ -75,6 +83,11 @@ test.afterEach(async () => {
   if (!fixture) return;
   await db.gateCommand.deleteMany({ where: { gateId: fixture.gateId } });
   await db.gateEvent.deleteMany({ where: { gateId: fixture.gateId } });
+  await db.payment.deleteMany({
+    where: {
+      user: { email: { in: [fixture.userEmail, fixture.adminEmail] } },
+    },
+  });
   await db.auditLog.deleteMany({
     where: {
       actor: { email: { in: [fixture.userEmail, fixture.adminEmail] } },
@@ -97,7 +110,7 @@ test.afterAll(async () => {
   await db.$disconnect();
 });
 
-test("booking by lot -> gate scan entry -> barrier monitor -> gate scan exit", async ({
+test("car booking -> SePay payment & receipt -> ESP32 gate entry -> Admin monitor -> exit", async ({
   page,
   browser,
   request,
@@ -124,16 +137,22 @@ test("booking by lot -> gate scan entry -> barrier monitor -> gate scan exit", a
     data: { role: "ADMIN" },
   });
 
-  await login(page, fixture.userEmail, fixture.password);
-
-  await navigate(page, "Đặt chỗ & Xe");
+  // 1. User logs in -> lands cleanly on /app/book
+  await login(page, fixture.userEmail, fixture.password, /\/app\/book/);
+  await page.getByLabel("1. Chọn bãi đỗ ô tô").selectOption({ value: fixture.lotId });
   await page.getByPlaceholder("30A-12345").fill(fixture.plateNumber);
-  await page.getByLabel("Bãi xe").selectOption({ value: fixture.lotId });
-  await page.getByRole("button", { name: "Xác nhận đặt chỗ" }).click();
-  await expect(page.getByText("Đặt chỗ thành công.")).toBeVisible();
-  await expect(page.getByText(fixture.plateNumber).first()).toBeVisible();
+  await page.getByRole("button", { name: /Đặt chỗ & Thanh toán/ }).click();
 
+  // 2. Redirected to SePay VietQR payment page -> simulate webhook -> Electronic Receipt appears!
+  await expect(page).toHaveURL(/\/app\/payment\//);
+  await expect(page.getByText(/Quét VietQR SePay/)).toBeVisible();
+  await page.getByRole("button", { name: /Giả lập SePay đã nhận tiền/ }).click();
+  await expect(page.getByText("BIÊN LAI ĐIỆN TỬ")).toBeVisible();
+  await expect(page.getByText("ĐÃ THANH TOÁN THÀNH CÔNG")).toBeVisible();
+
+  // 3. ESP32 gate scans car plate -> ALLOW + OPEN entry
   const visionKey = process.env.VISION_API_KEY || values.VISION_API_KEY;
+  const entryTime = new Date();
   const entryScan = await request.post(`${apiURL}/api/gate/scan`, {
     headers: { "x-vision-api-key": visionKey },
     data: {
@@ -142,7 +161,7 @@ test("booking by lot -> gate scan entry -> barrier monitor -> gate scan exit", a
       plateRaw: fixture.plateNumber,
       ocrConfidence: 0.96,
       plateSamples: 3,
-      timestamp: new Date().toISOString(),
+      timestamp: entryTime.toISOString(),
     },
   });
   expect(entryScan.status()).toBe(200);
@@ -152,37 +171,37 @@ test("booking by lot -> gate scan entry -> barrier monitor -> gate scan exit", a
     barrierAction: "OPEN",
   });
 
+  // 4. Admin logs in -> lands on /admin/overview -> inspects /admin/gate
   const adminContext = await browser.newContext();
   const adminPage = await adminContext.newPage();
-  try {
-    await login(adminPage, fixture.adminEmail, fixture.password);
-    await navigate(adminPage, "Cổng & Barie");
-    const monitor = adminPage.getByRole("region", {
-      name: "Giám sát cổng và barie",
-      exact: true,
-    });
-    await expect(monitor).toContainText(fixture.plateNumber.replace("-", ""));
-    await expect(monitor).toContainText("Cho qua");
+  await login(
+    adminPage,
+    fixture.adminEmail,
+    fixture.password,
+    /\/admin\/overview/,
+  );
+  await navigateNav(adminPage, "Cổng IoT & Barie");
+  await expect(
+    adminPage.getByText(fixture.plateNumber.replace(/[^A-Z0-9]/g, "")).first(),
+  ).toBeVisible();
+  await adminContext.close();
 
-    const exitScan = await request.post(`${apiURL}/api/gate/scan`, {
-      headers: { "x-vision-api-key": visionKey },
-      data: {
-        gateId: fixture.gateId,
-        lotId: fixture.lotId,
-        plateRaw: fixture.plateNumber,
-        ocrConfidence: 0.96,
-        plateSamples: 3,
-        timestamp: new Date(Date.now() + 20_000).toISOString(),
-      },
-    });
-    expect(exitScan.status()).toBe(200);
-    expect(await exitScan.json()).toMatchObject({
-      direction: "EXIT",
-      decision: "ALLOW",
-      barrierAction: "OPEN",
-    });
-    await expect(monitor).toContainText("Xe ra");
-  } finally {
-    await adminContext.close();
-  }
+  // 5. Exit scan after cooldown -> ALLOW + OPEN
+  const exitScan = await request.post(`${apiURL}/api/gate/scan`, {
+    headers: { "x-vision-api-key": visionKey },
+    data: {
+      gateId: fixture.gateId,
+      lotId: fixture.lotId,
+      plateRaw: fixture.plateNumber,
+      ocrConfidence: 0.95,
+      plateSamples: 3,
+      timestamp: new Date(entryTime.getTime() + 25_000).toISOString(),
+    },
+  });
+  expect(exitScan.status()).toBe(200);
+  expect(await exitScan.json()).toMatchObject({
+    direction: "EXIT",
+    decision: "ALLOW",
+    barrierAction: "OPEN",
+  });
 });

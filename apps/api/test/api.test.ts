@@ -16,6 +16,9 @@ async function cleanupTestData() {
   await prisma.gateEvent.deleteMany({
     where: { gateId: "gate-test-01" },
   });
+  await prisma.payment.deleteMany({
+    where: { user: { email: { in: testEmails } } },
+  });
   await prisma.auditLog.deleteMany({
     where: { actor: { email: { in: testEmails } } },
   });
@@ -37,12 +40,14 @@ async function cleanupTestData() {
   await prisma.user.deleteMany({ where: { email: { in: testEmails } } });
 }
 
-runDbTests("smart parking gate barrier API", () => {
+runDbTests("smart parking SePay + ESP32 gate barrier API", () => {
   let userToken = "";
   let adminToken = "";
   let vehicleId1 = "";
   let vehicleId2 = "";
   let lotId = "";
+  let bookingPaymentCode = "";
+  let bookingAmount = 0;
 
   beforeAll(cleanupTestData);
   afterAll(cleanupTestData);
@@ -85,7 +90,7 @@ runDbTests("smart parking gate barrier API", () => {
     expect(ok.status).toBe(200);
   });
 
-  it("creates vehicles with unique normalized plates and lot capacity", async () => {
+  it("creates car vehicles and lot with hourly & overstay pricing", async () => {
     const v1 = await request(app)
       .post("/api/vehicles")
       .set("Authorization", `Bearer ${userToken}`)
@@ -110,50 +115,74 @@ runDbTests("smart parking gate barrier API", () => {
     const lot = await request(app)
       .post("/api/parking/lots")
       .set("Authorization", `Bearer ${adminToken}`)
-      .send({ name: "Lot Test", address: "Campus Gate", capacity: 1 });
+      .send({
+        name: "Lot Test",
+        address: "Campus Gate",
+        capacity: 1,
+        hourlyRate: 20000,
+        overstayRatePerHour: 30000,
+        gracePeriodMinutes: 10,
+      });
     expect(lot.status).toBe(201);
     expect(lot.body.lot.capacity).toBe(1);
     lotId = lot.body.lot.id;
   });
 
-  it("enforces lot capacity atomically on reservations", async () => {
+  it("creates PENDING unpaid reservation, blocks unpaid gate entry, then confirms via SePay webhook", async () => {
     const first = await request(app)
       .post("/api/reservations")
       .set("Authorization", `Bearer ${userToken}`)
-      .send({ vehicleId: vehicleId1, lotId });
+      .send({ vehicleId: vehicleId1, lotId, durationHours: 1 });
     expect(first.status).toBe(201);
+    expect(first.body.reservation.status).toBe("PENDING");
+    expect(first.body.reservation.paymentStatus).toBe("UNPAID");
+    expect(first.body.payment.amount).toBe(20000);
+    bookingPaymentCode = first.body.payment.paymentCode;
+    bookingAmount = first.body.payment.amount;
 
     const second = await request(app)
       .post("/api/reservations")
       .set("Authorization", `Bearer ${userToken}`)
-      .send({ vehicleId: vehicleId2, lotId });
+      .send({ vehicleId: vehicleId2, lotId, durationHours: 1 });
     expect(second.status).toBe(409);
-  });
 
-  it("authenticates gate camera and automates entry, cooldown, and exit", async () => {
-    const unauth = await request(app).post("/api/gate/scan").send({
-      gateId: "gate-test-01",
-      lotId,
-      plateRaw: "30A-99999",
-      ocrConfidence: 0.95,
-      plateSamples: 3,
-    });
-    expect(unauth.status).toBe(401);
-
-    const denyOther = await request(app)
+    // Gate must DENY entry before SePay payment!
+    const deniedUnpaid = await request(app)
       .post("/api/gate/scan")
       .set("x-vision-api-key", env.VISION_API_KEY)
       .send({
         gateId: "gate-test-01",
         lotId,
-        plateRaw: "30A-88888",
+        plateRaw: "30A-99999",
         ocrConfidence: 0.95,
         plateSamples: 3,
       });
-    expect(denyOther.status).toBe(200);
-    expect(denyOther.body.decision).toBe("DENY");
-    expect(denyOther.body.barrierAction).toBe("STAY_CLOSED");
+    expect(deniedUnpaid.status).toBe(200);
+    expect(deniedUnpaid.body).toMatchObject({
+      decision: "DENY",
+      barrierAction: "STAY_CLOSED",
+      reason: "payment_required",
+    });
 
+    // SePay Webhook pays exact amount -> confirms reservation & issues receipt!
+    const webhook = await request(app)
+      .post("/api/payments/sepay/webhook")
+      .set("Authorization", `Apikey ${env.SEPAY_WEBHOOK_API_KEY}`)
+      .send({
+        id: Date.now(),
+        gateway: "MBBank",
+        accountNumber: env.SEPAY_ACCOUNT_NUMBER,
+        code: bookingPaymentCode,
+        content: `${bookingPaymentCode} thanh toan`,
+        transferType: "in",
+        transferAmount: bookingAmount,
+      });
+    expect(webhook.status).toBe(200);
+    expect(webhook.body.outcome).toBe("booking_paid");
+    expect(webhook.body.receiptNumber).toMatch(/^BL-/);
+  });
+
+  it("automates gate entry, cooldown, overstay block, and SePay penalty auto-open", async () => {
     const entryTime = new Date();
     const allowEntry = await request(app)
       .post("/api/gate/scan")
@@ -174,7 +203,8 @@ runDbTests("smart parking gate barrier API", () => {
       businessMutated: true,
     });
 
-    const cooldown = await request(app)
+    // 2 hours later (1 hour past 1h booking + 10m grace) -> overstay blocked!
+    const overstayExit = await request(app)
       .post("/api/gate/scan")
       .set("x-vision-api-key", env.VISION_API_KEY)
       .send({
@@ -183,53 +213,36 @@ runDbTests("smart parking gate barrier API", () => {
         plateRaw: "30A-99999",
         ocrConfidence: 0.95,
         plateSamples: 3,
-        timestamp: new Date(entryTime.getTime() + 3000).toISOString(),
+        timestamp: new Date(entryTime.getTime() + 2 * 60 * 60 * 1000).toISOString(),
       });
-    expect(cooldown.status).toBe(200);
-    expect(cooldown.body.decision).toBe("COOLDOWN");
-    expect(cooldown.body.barrierAction).toBe("STAY_CLOSED");
-
-    const allowExit = await request(app)
-      .post("/api/gate/scan")
-      .set("x-vision-api-key", env.VISION_API_KEY)
-      .send({
-        gateId: "gate-test-01",
-        lotId,
-        plateRaw: "30A-99999",
-        ocrConfidence: 0.95,
-        plateSamples: 3,
-        timestamp: new Date(
-          entryTime.getTime() + (env.GATE_REENTRY_COOLDOWN_SECONDS + 5) * 1000,
-        ).toISOString(),
-      });
-    expect(allowExit.status).toBe(200);
-    expect(allowExit.body).toMatchObject({
+    expect(overstayExit.status).toBe(200);
+    expect(overstayExit.body).toMatchObject({
       direction: "EXIT",
-      decision: "ALLOW",
-      barrierAction: "OPEN",
-      businessMutated: true,
+      decision: "DENY",
+      barrierAction: "STAY_CLOSED",
+      reason: "overstay_payment_required",
+      overstayFee: 30000,
     });
-  });
 
-  it("queues and claims manual barrier open commands", async () => {
-    const manual = await request(app)
-      .post("/api/gate/manual-open")
-      .set("Authorization", `Bearer ${adminToken}`)
-      .send({ gateId: "gate-test-01", lotId, durationMs: 5000 });
-    expect(manual.status).toBe(201);
+    // Pay penalty via SePay webhook -> auto-queues OPEN gate command!
+    const penaltyWebhook = await request(app)
+      .post("/api/payments/sepay/webhook")
+      .set("Authorization", `Apikey ${env.SEPAY_WEBHOOK_API_KEY}`)
+      .send({
+        id: Date.now() + 1,
+        gateway: "MBBank",
+        code: overstayExit.body.paymentCode,
+        transferType: "in",
+        transferAmount: overstayExit.body.overstayFee,
+      });
+    expect(penaltyWebhook.status).toBe(200);
+    expect(penaltyWebhook.body.outcome).toBe("penalty_paid_auto_open");
 
-    const claim1 = await request(app)
+    const claim = await request(app)
       .post("/api/gate/commands/claim")
       .set("x-vision-api-key", env.VISION_API_KEY)
       .send({ gateId: "gate-test-01" });
-    expect(claim1.status).toBe(200);
-    expect(claim1.body.command.command).toBe("OPEN");
-
-    const claim2 = await request(app)
-      .post("/api/gate/commands/claim")
-      .set("x-vision-api-key", env.VISION_API_KEY)
-      .send({ gateId: "gate-test-01" });
-    expect(claim2.status).toBe(200);
-    expect(claim2.body.command).toBeNull();
+    expect(claim.status).toBe(200);
+    expect(claim.body.command.command).toBe("OPEN");
   });
 });

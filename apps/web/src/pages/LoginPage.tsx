@@ -28,8 +28,10 @@ export function LoginPage() {
     }
     setSubmitting(true);
     try {
-      await login({ email: email.trim(), password });
-      window.history.replaceState({}, "", "/dashboard");
+      const signedIn = await login({ email: email.trim(), password });
+      const target =
+        signedIn.role === "ADMIN" ? "/admin/overview" : "/app/book";
+      window.history.replaceState({}, "", target);
       window.dispatchEvent(new PopStateEvent("popstate"));
     } catch (requestError) {
       setError(friendlyError(requestError));

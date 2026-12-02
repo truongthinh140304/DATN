@@ -424,20 +424,42 @@ p {
 }
 .main-nav {
   display: grid;
-  gap: 5px;
-  margin-top: 38px;
+  gap: 4px;
+  margin-top: 22px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  align-content: start;
+  padding-right: 2px;
+}
+.nav-item-wrap {
+  display: grid;
+  gap: 4px;
+}
+.nav-group-label {
+  margin: 12px 0 3px;
+  padding: 0 13px;
+  color: #7ea3a0;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.nav-item-wrap:first-child .nav-group-label {
+  margin-top: 2px;
 }
 .main-nav button {
   display: flex;
   width: 100%;
-  min-height: 43px;
+  min-height: 40px;
   align-items: center;
-  gap: 12px;
+  gap: 11px;
   border: 0;
   border-radius: 6px;
   padding: 0 13px;
   background: transparent;
   color: #aec1bf;
+  font-size: 14px;
   font-weight: 650;
   text-align: left;
 }
@@ -1503,4 +1525,897 @@ p {
   padding: 0 10px;
   background: white;
   color: #25343c;
+}
+
+
+/* === Redesigned User Portal, SePay QR, Electronic Receipt & Admin IoT Console === */
+.sidebar-brand-text {
+  display: grid;
+  line-height: 1.2;
+}
+.sidebar-brand-text small {
+  color: #6b7b82;
+  font-size: 11px;
+  font-weight: 600;
+}
+.nav-badge {
+  margin-left: auto;
+  min-width: 22px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #c94d4d;
+  color: white;
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+}
+.stat-sublabel {
+  display: block;
+  margin-top: 2px;
+  color: #6b7b82;
+  font-size: 11px;
+}
+.inline-icon {
+  width: 15px;
+  height: 15px;
+  vertical-align: -2px;
+  margin-right: 4px;
+}
+.danger-icon {
+  color: #c94d4d;
+}
+.danger-cta {
+  background: #c94d4d;
+  box-shadow: 0 4px 12px rgba(201, 77, 77, 0.22);
+}
+.danger-cta:hover {
+  background: #ab3737;
+}
+.small-btn {
+  min-height: 34px;
+  padding: 0 11px;
+  font-size: 12px;
+}
+.page-top-actions {
+  margin-bottom: 14px;
+}
+
+/* 3-Step Booking Strip & Layout */
+.booking-steps-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid #d5e0de;
+  background: white;
+  color: #526269;
+  font-size: 13px;
+  font-weight: 650;
+}
+.step-pill span {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #e6efed;
+  color: #173c3b;
+  font-size: 12px;
+  font-weight: 800;
+}
+.step-pill.active {
+  border-color: #087f78;
+  background: #eef8f7;
+  color: #087f78;
+}
+.step-pill.active span {
+  background: #087f78;
+  color: white;
+}
+.booking-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.9fr);
+  gap: 20px;
+  align-items: start;
+}
+.booking-group {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #e4ecea;
+  border-radius: 8px;
+  background: #fbfdfc;
+}
+.booking-group-label {
+  font-size: 13px;
+  font-weight: 750;
+  color: #173c3b;
+}
+.summary-panel {
+  position: sticky;
+  top: 20px;
+}
+.summary-stack {
+  display: grid;
+  gap: 14px;
+}
+.summary-lot-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.summary-lot-head svg {
+  width: 20px;
+  height: 20px;
+  color: #087f78;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.availability-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid #d5e0de;
+  font-size: 13px;
+}
+.availability-box svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.availability-box.available {
+  border-color: #b7e2ce;
+  background: #effaf4;
+  color: #13683b;
+}
+.availability-box.full {
+  border-color: #efcaca;
+  background: #fdf2f2;
+  color: #b53434;
+}
+.availability-box.loading {
+  background: #f5f8f7;
+  color: #526269;
+}
+.availability-box small {
+  display: block;
+  margin-top: 2px;
+  opacity: 0.85;
+}
+.price-breakdown {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 8px;
+  background: #f7faf9;
+  border: 1px solid #e4ecea;
+  font-size: 14px;
+}
+.price-breakdown > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.price-total-row {
+  padding-top: 10px;
+  border-top: 1px dashed #c8d7d4;
+  font-size: 16px;
+}
+.price-total-row strong {
+  color: #087f78;
+  font-size: 20px;
+}
+.policy-list {
+  display: grid;
+  gap: 10px;
+  font-size: 12px;
+  color: #526269;
+  line-height: 1.5;
+}
+.policy-list > div {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.policy-list svg {
+  width: 16px;
+  height: 16px;
+  color: #087f78;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* SePay VietQR Panel */
+.sepay-panel {
+  display: grid;
+  grid-template-columns: minmax(250px, 310px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.sepay-qr-column {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+}
+.sepay-qr-frame {
+  width: 100%;
+  max-width: 280px;
+  aspect-ratio: 1;
+  padding: 12px;
+  border: 2px solid #087f78;
+  border-radius: 12px;
+  background: white;
+  display: grid;
+  place-items: center;
+}
+.sepay-qr-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.sepay-qr-fallback {
+  display: grid;
+  place-items: center;
+  gap: 8px;
+  color: #77868d;
+}
+.sepay-waiting-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: #eef8f7;
+  color: #087f78;
+  font-size: 13px;
+  font-weight: 700;
+}
+.sepay-waiting-pill svg {
+  width: 16px;
+  height: 16px;
+}
+.sepay-countdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 750;
+  color: #9b5c09;
+}
+.sepay-countdown.expired {
+  color: #c94d4d;
+}
+.sepay-countdown svg {
+  width: 16px;
+  height: 16px;
+}
+.sepay-info-column {
+  display: grid;
+  gap: 14px;
+}
+.sepay-info-column h3 {
+  margin: 0;
+  font-size: 18px;
+  color: #17212b;
+}
+.sepay-bank-box {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid #d9e4e2;
+  border-radius: 8px;
+  background: #fbfdfc;
+}
+.sepay-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+.sepay-row span {
+  color: #607078;
+}
+.sepay-row.highlight-amount strong {
+  color: #087f78;
+  font-size: 18px;
+}
+.copy-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.small-copy {
+  width: 30px;
+  height: 30px;
+}
+.small-copy svg {
+  width: 15px;
+  height: 15px;
+}
+.transfer-code-chip {
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: #fff3d6;
+  border: 1px solid #e7c26d;
+  color: #7a4b00;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.sepay-warning {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #fff8eb;
+  border: 1px solid #f0d7a8;
+  color: #7c4d08;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.sepay-warning svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.sepay-dev-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  border: 1px dashed #087f78;
+  background: #f2faf9;
+}
+.sepay-dev-box strong {
+  display: block;
+  font-size: 13px;
+  color: #087f78;
+}
+.sepay-dev-box small {
+  display: block;
+  margin-top: 2px;
+  color: #526269;
+  font-size: 12px;
+  max-width: 440px;
+}
+.pending-cancel-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid #e6eeec;
+}
+
+/* Electronic Receipt */
+.receipt-page-stack {
+  display: grid;
+  gap: 18px;
+  max-width: 760px;
+}
+.success-banner {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 16px;
+  border-radius: 10px;
+  border: 1px solid #a7dfbe;
+  background: #eefaf3;
+  color: #126639;
+}
+.success-banner svg {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+.success-banner p {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+.receipt-card {
+  border: 1px solid #cfdcd9;
+  border-top: 5px solid #087f78;
+  border-radius: 12px;
+  padding: 26px;
+  background: white;
+  box-shadow: 0 8px 24px rgba(17, 37, 36, 0.06);
+}
+.receipt-header {
+  text-align: center;
+  padding-bottom: 18px;
+  border-bottom: 1px dashed #d5e0de;
+}
+.receipt-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.receipt-verified-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #e6f7ee;
+  color: #137240;
+  font-size: 12px;
+  font-weight: 800;
+}
+.receipt-verified-badge svg {
+  width: 15px;
+  height: 15px;
+}
+.receipt-type-chip {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #eef3f2;
+  color: #34434b;
+  font-size: 12px;
+  font-weight: 700;
+}
+.receipt-header h2 {
+  margin: 0 0 4px;
+  font-size: 22px;
+  letter-spacing: 0.04em;
+}
+.receipt-number {
+  margin: 0;
+  color: #607078;
+  font-size: 14px;
+}
+.receipt-amount-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 18px 0;
+  padding: 16px 20px;
+  border-radius: 8px;
+  background: #f3faf9;
+  border: 1px solid #d2e7e4;
+}
+.receipt-amount-banner span {
+  color: #46575f;
+  font-size: 14px;
+  font-weight: 650;
+}
+.receipt-amount-banner strong {
+  color: #087f78;
+  font-size: 26px;
+}
+.receipt-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+  margin: 0;
+}
+.receipt-grid dt {
+  font-size: 12px;
+  color: #6b7b82;
+  margin-bottom: 4px;
+}
+.receipt-grid dd {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #17212b;
+}
+.receipt-footer-note {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-top: 20px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #f7faf9;
+  color: #36504d;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.receipt-footer-note svg {
+  width: 18px;
+  height: 18px;
+  color: #087f78;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.receipt-actions,
+.receipt-next-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+.payment-status-card {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 12px;
+  padding: 36px 24px;
+}
+.status-hero-icon {
+  width: 48px;
+  height: 48px;
+}
+.status-hero-icon.warning {
+  color: #c27803;
+}
+.status-hero-icon.danger {
+  color: #c94d4d;
+}
+
+/* Tickets, Overstay Banner & Admin Snapshots */
+.urgent-penalty-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 20px;
+  padding: 16px 20px;
+  border-radius: 10px;
+  border: 1px solid #ebb7b7;
+  border-left: 5px solid #c94d4d;
+  background: #fff5f5;
+  color: #8f2222;
+}
+.urgent-penalty-banner > svg {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+.urgent-penalty-body {
+  flex: 1 1 280px;
+}
+.urgent-penalty-body p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #6e2a2a;
+}
+.ticket-list {
+  display: grid;
+  gap: 12px;
+}
+.ticket-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid #dce5e3;
+  border-radius: 9px;
+  background: #fbfdfc;
+}
+.ticket-card.pending {
+  border-left: 4px solid #d48806;
+  background: #fffdf7;
+}
+.ticket-card.confirmed,
+.ticket-card.active-session {
+  border-left: 4px solid #087f78;
+}
+.ticket-main {
+  display: grid;
+  gap: 5px;
+}
+.ticket-top-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ticket-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.countdown-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #fff1cc;
+  color: #8f5600;
+  font-size: 12px;
+  font-weight: 750;
+}
+.countdown-chip svg {
+  width: 13px;
+  height: 13px;
+}
+.alert-overview-section {
+  margin-bottom: 20px;
+  border-color: #f0c9c9;
+}
+
+/* Admin Snapshots & Modals */
+.latest-snapshot-card {
+  display: grid;
+  gap: 12px;
+}
+.snapshot-button {
+  padding: 0;
+  border: 1px solid #d5e0de;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #11181c;
+}
+.latest-snapshot-img {
+  display: block;
+  width: 100%;
+  max-height: 260px;
+  object-fit: cover;
+}
+.latest-snapshot-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.snapshot-placeholder {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 36px 20px;
+  border: 1px dashed #cfdcd9;
+  border-radius: 8px;
+  background: #f9fcfb;
+  color: #6b7b82;
+}
+.snapshot-placeholder svg {
+  width: 34px;
+  height: 34px;
+}
+.thumb-button {
+  padding: 0;
+  border: 1px solid #cfdcd9;
+  border-radius: 6px;
+  overflow: hidden;
+  width: 72px;
+  height: 48px;
+  background: #17212b;
+}
+.thumb-button img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.admin-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid #e4ecea;
+  padding-bottom: 12px;
+}
+.admin-subtabs button {
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid #d5e0de;
+  background: white;
+  color: #46575f;
+  font-size: 13px;
+  font-weight: 700;
+}
+.admin-subtabs button.active {
+  border-color: #087f78;
+  background: #087f78;
+  color: white;
+}
+.admin-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 260px;
+  border: 1px solid #cdd8d6;
+  border-radius: 6px;
+  padding: 0 12px;
+  background: white;
+}
+.search-box svg {
+  width: 16px;
+  height: 16px;
+  color: #77868d;
+}
+.search-box input {
+  width: 100%;
+  min-height: 38px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+}
+.admin-filter-row select {
+  min-height: 40px;
+  border: 1px solid #cdd8d6;
+  border-radius: 6px;
+  padding: 0 12px;
+  background: white;
+}
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(15, 25, 30, 0.56);
+}
+.modal-card {
+  width: min(100%, 720px);
+  max-height: 92vh;
+  overflow-y: auto;
+  border-radius: 12px;
+  padding: 18px;
+  background: white;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+}
+.modal-card.image-modal img {
+  width: 100%;
+  border-radius: 8px;
+  display: block;
+}
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+@media (max-width: 960px) {
+  .booking-layout,
+  .sepay-panel {
+    grid-template-columns: 1fr;
+  }
+  .summary-panel {
+    position: static;
+  }
+  .receipt-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .app-shell {
+    display: block !important;
+  }
+  .dashboard-main,
+  .dashboard-content {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .receipt-card {
+    box-shadow: none !important;
+    border-color: #999 !important;
+  }
+}
+
+
+/* Locked Expired QR, Underpaid Callout & Vehicle Actions */
+.sepay-qr-frame.locked {
+  border-color: #d8c8c8;
+  background: #fdf7f7;
+}
+.sepay-qr-expired-overlay {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 16px;
+  color: #8f2222;
+}
+.sepay-qr-expired-overlay svg {
+  width: 34px;
+  height: 34px;
+}
+.sepay-qr-expired-overlay small {
+  color: #6e4545;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.underpaid-callout {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid #ebb7b7;
+  background: #fff5f5;
+  color: #8f2222;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.underpaid-callout svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.vehicle-action-buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.danger-icon-btn:hover {
+  background: #fdecec;
+  color: #bb3b3b;
+}
+.audit-meta {
+  display: inline-block;
+  max-width: 340px;
+  font-size: 11px;
+  line-height: 1.4;
+  word-break: break-word;
+  white-space: pre-wrap;
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: #f2f6f5;
+  color: #2f4348;
+}
+.user-guide-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.user-guide-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #e3ebe9;
+  border-radius: 8px;
+  background: #fafcfb;
+}
+.user-guide-steps li > svg {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: #087f78;
+}
+.user-guide-steps li strong {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 14px;
+  color: #17212b;
+}
+.user-guide-steps li p {
+  margin: 0;
+  font-size: 13px;
+  color: #5b6a72;
+  line-height: 1.45;
 }

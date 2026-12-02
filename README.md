@@ -1,122 +1,72 @@
-# Smart Parking — Hệ thống bãi giữ xe thông minh (Web + AI Camera ANPR + Arduino Barie)
+# Smart Parking IoT — Hệ thống Đặt chỗ Ô tô, Thanh toán SePay & Cổng ESP32-CAM Tự động
 
-Hệ thống quản lý bãi giữ xe thông minh dùng mô hình cổng kiểm soát tự động:
+Hệ thống bãi đỗ ô tô thông minh tự động hoàn toàn theo mô hình IoT triển khai trên Server:
 
-1. **Khách hàng đặt chỗ trên Web**:
-   - Đăng ký / đăng nhập tài khoản.
-   - Khai báo biển số xe (ví dụ `30A-12345`) trong mục **Phương tiện**.
-   - Chọn **bãi xe** còn sức chứa và xác nhận giữ chỗ (hiện chưa tích hợp thanh toán online; schema đã giữ sẵn `paymentStatus` cho giai đoạn sau).
-2. **Xe tới cổng (vào bãi)**:
-   - **Webcam USB** hướng vào biển số trước cổng gửi hình về tiến trình Python (**YOLO + PaddleOCR**).
-   - Sau khi đọc ổn định biển số hợp lệ qua nhiều khung hình liên tiếp, Python gọi `POST /api/gate/scan`.
-   - **Backend (Express + PostgreSQL)** kiểm tra biển số có vé đặt chỗ hợp lệ còn hạn và `paymentStatus != UNPAID`.
-   - Nếu hợp lệ: tự động tạo `ParkingSession` (`ACTIVE`), chuyển vé đặt chỗ sang `CHECKED_IN` và trả về `barrierAction: "OPEN"`.
-   - Python gửi lệnh `OPEN:5000\n` qua USB Serial (`9600` baud) xuống **Arduino Uno R3** để quay **Servo SG90** (`D4`) nâng barie trong 5 giây rồi tự đóng.
-   - Nếu không hợp lệ (chưa đặt vé, sai biển số, hết hạn): giữ barie đóng (`STAY_CLOSED`) và ghi nhật ký `DENY` hiển thị realtime lên Web Quản trị.
-3. **Xe rời bãi (ra qua cùng 1 cổng)**:
-   - Cùng camera & barie đó đọc lại biển số xe khi đi ra.
-   - Sau thời gian chống lặp lại (`GATE_REENTRY_COOLDOWN_SECONDS=15` giây), backend nhận diện xe đang có phiên `ACTIVE`, tự động check-out (`COMPLETED`), hoàn tất vé đặt chỗ và ra lệnh mở barie cho xe ra.
-4. **Admin giám sát & mở cổng thủ công**:
-   - Trang **Quản trị & Cổng** hiển thị trạng thái kết nối Webcam/Arduino, lịch sử từng lượt quét cổng realtime (Socket.IO) và nút **Mở barie thủ công**.
+1. **Khách hàng đặt chỗ & Thanh toán SePay (`/app`)**:
+   - Đăng ký / đăng nhập tài khoản khách hàng.
+   - Chọn bãi xe, biển số **ô tô** và **khung giờ vào + số giờ đỗ** (hỗ trợ vào ngay hoặc đặt lịch trước, kiểm tra chỗ trống theo thuật toán sweep-line chống trùng khung giờ).
+   - Hệ thống giữ chỗ tạm (**10 phút**) và tạo mã **VietQR SePay** động.
+   - Ngay khi chuyển khoản xong, **SePay Webhook** xác nhận tự động và xuất **Biên lai điện tử** (có số biên lai, mã giao dịch, nút In/Lưu PDF). Chỉ những vé đã có biên lai thanh toán (`CONFIRMED + PAID`) mới được qua cổng.
+2. **Xe ô tô tới cổng vào (1 cổng chung ESP32-CAM + Server AI)**:
+   - Cảm biến IR trước thanh chắn phát hiện ô tô → **ESP32-CAM** chụp ảnh JPEG gửi thẳng qua WiFi lên `POST /api/gate/scan-image` trên Server.
+   - Server chuyển ảnh sang **Vision HTTP Service** (Python YOLO + PaddleOCR) đọc biển số, lưu ảnh chụp cho Admin và đối chiếu vé đã thanh toán còn hiệu lực.
+   - Khớp biển số & biên lai → Server tạo phiên gửi xe (`ACTIVE`) và trả lệnh `OPEN` → **ESP32** kéo Servo SG90 mở barie 5 giây rồi đóng lại.
+3. **Xe rời bãi & Chặn barie đóng phạt quá giờ**:
+   - Xe đi ra qua cùng 1 cổng (sau thời gian chống quét lặp `15s`).
+   - **Ra đúng hạn (hoặc trong thời gian ân hạn 10 phút):** Tự động hoàn tất phiên và mở barie.
+   - **Ra trễ giờ:** Barie **giữ đóng (`overstay_payment_required`)**, hệ thống tự tính phí phạt làm tròn theo giờ quá hạn và đẩy ngay mã **VietQR SePay đóng phạt** lên Web của khách (ESP32 tự dừng spam chụp ảnh và chờ lệnh mở).
+   - Khách quét QR SePay đóng phạt thành công → SePay Webhook xuất **Biên lai phạt**, chốt phiên và **tự động đẩy lệnh `OPEN` cho ESP32 mở barie ngay lập tức**.
+4. **Quản trị & Vận hành IoT (`/admin`)**:
+   - Tách hoàn toàn khỏi giao diện đặt vé của khách hàng.
+   - **Tổng quan**: Sức chứa trực tiếp, ô tô đang gửi, doanh thu vé & phạt quá giờ, cảnh báo quá giờ / lệch tiền.
+   - **Cổng IoT & Barie**: Trạng thái ESP32 online/offline, **xem ảnh chụp từ ESP32-CAM**, nhật ký quét realtime và nút **Mở barie khẩn cấp**.
+   - **Vé & Biên lai**: Tra cứu toàn bộ biên lai SePay, phiên gửi xe và lịch sử đặt chỗ.
+   - **Bãi xe & Giá giờ**: Cấu hình sức chứa, giá/giờ, mức phạt quá giờ, ân hạn và quản lý tài khoản.
 
 ---
 
 ## Cấu trúc thư mục
 
-- `apps/api`: Express + TypeScript + Prisma (PostgreSQL) + Socket.IO realtime.
-- `apps/web`: React + Vite + TypeScript dashboard đặt chỗ & giám sát cổng.
-- `services/vision`: Python Gate Vision (`YOLO + PaddleOCR + PySerial`) kết nối Webcam USB & Arduino Uno R3.
-- `firmware/gate_controller`: Mã nguồn Arduino (`gate_controller.ino`) điều khiển Servo SG90 (`D4`) và sẵn chân dự phòng cảm biến hồng ngoại `IR1 (D2)`, `IR2 (D3)`.
-- `scripts/gate.mjs`: Launcher chạy `gate:run` / `gate:preflight` với `VISION_API_KEY`.
-- `tests/e2e`: Playwright end-to-end tests.
+- `apps/api`: Express + TypeScript + Prisma (PostgreSQL) + Socket.IO + SePay Webhook & ESP32 Image Upload.
+- `apps/web`: React + Vite + TypeScript (tách 2 phân hệ `/app/*` cho Khách hàng và `/admin/*` cho Quản trị).
+- `services/vision`: Python Vision HTTP Service (`vision/http_server.py` — YOLO + PaddleOCR nhận ảnh JPEG từ API).
+- `firmware/esp32_cam_gate`: Firmware **ESP32-CAM** (hỗ trợ cả chế độ 1 bo All-in-One hoặc ghép đôi với ESP32 thường).
+- `firmware/esp32_barrier_controller`: Firmware **ESP32 DevKit** chuyên điều khiển Servo SG90, cảm biến IR1/IR2, LED & còi.
+- `infra/`: Docker Compose (`docker-compose.yml` dev DB và `docker-compose.prod.yml` + Nginx cho VPS).
+- `docs/deploy-vps.md`: Hướng dẫn triển khai trọn bộ lên VPS Linux 4GB RAM + HTTPS + SePay Webhook.
 
 ---
 
-## Sơ đồ đấu nối phần cứng (Arduino Uno R3 + Servo SG90 + Adapter 5V DC)
-
-- **Arduino `D4`** → dây tín hiệu màu **cam** của **Servo SG90**.
-- **Adapter 5V DC (`+`)** → thanh nguồn `+` trên breadboard → dây đỏ (**VCC**) của Servo SG90.
-- **Adapter 5V DC (`-`)**, dây nâu/đen (**GND**) của Servo SG90 và chân **GND** của Arduino Uno R3 → nối **chung một cụm GND** trên breadboard.
-- **Chân dự phòng tương lai** (đã khai báo trong `firmware/gate_controller/gate_controller.ino`, đặt `USE_IR_SENSORS = false`):
-  - `D2` → cảm biến `IR1` (trước barie)
-  - `D3` → cảm biến `IR2` (sau barie)
-- Chi tiết nạp code Arduino: xem [firmware/README.md](firmware/README.md).
-
----
-
-## Cài đặt & Chạy hệ thống
-
-### 1. Cài dependencies Node.js
+## Chạy phát triển trên máy (Local)
 
 ```bash
 npm install
-```
-
-### 2. Cấu hình môi trường & Database (PostgreSQL)
-
-Tạo `apps/api/.env` từ `.env.example` (chỉnh `DATABASE_URL`, `JWT_ACCESS_SECRET`, `VISION_API_KEY`):
-
-```bash
 npm run db:generate
 npm run db:migrate
 npm run db:seed
-```
-
-Tài khoản mẫu sau `npm run db:seed`:
-
-- **Admin**: `admin@example.com` / `Admin12345!`
-- **User**: `user@example.com` / `User12345!` (đã gắn sẵn xe mẫu biển số `30A-12345` và bãi `Bãi xe thông minh · Cổng chính`, sức chứa `20` chỗ).
-
-### 3. Chạy API & Web
-
-```bash
 npm run dev
 ```
 
-- Web: `http://localhost:5173`
-- API: `http://localhost:4000`
-
-### 4. Chạy dịch vụ Camera AI & Điều khiển Barie Arduino
-
-Chi tiết cài đặt môi trường Python xem [services/vision/README.md](services/vision/README.md).
-
-Kiểm tra nhanh Webcam & cổng COM Arduino trước khi chạy:
+Chạy Vision HTTP Service (nhận diện biển số từ ESP32-CAM):
 
 ```bash
-npm run gate:preflight
+npm run vision:server
 ```
 
-Chạy nhận diện biển số tại cổng:
-
-```bash
-npm run gate:run
-```
-
-Tùy chọn nhanh khi test chưa cắm Arduino hoặc chưa bật API:
-
-- `npm run gate:run -- --no-arduino` (chỉ đọc camera/OCR & gọi API, mô phỏng mở barie)
-- `npm run gate:run -- --no-api --no-arduino` (test camera + OCR offline)
-- Phím tắt trên cửa sổ camera:
-  - `R`: kéo chuột chọn lại vùng quét biển số trước cổng và lưu vào `services/vision/config/gate.json`
-  - `O`: test gửi lệnh mở barie 5 giây xuống Arduino
-  - `C`: xóa bộ nhớ đệm biển số để quét lại ngay
-  - `Q` / `ESC`: thoát
+Tài khoản mẫu sau `npm run db:seed`:
+- **Admin (`/admin/overview`):** `admin@example.com` / `Admin12345!`
+- **Khách hàng (`/app/book`):** `user@example.com` / `User12345!` (có sẵn ô tô `30A-12345`)
 
 ---
 
-## Kiểm thử (Tests & Lint)
+## Kiểm thử & Deploy VPS
 
 ```bash
 npm run build
 npm run lint
 npm run lint:e2e
 npm test
-npm run format:check
+services/vision/.venv/Scripts/python.exe -m unittest discover -s services/vision/tests -t services/vision -v
 ```
 
-Test Python Gate Vision:
-
-```bash
-services/vision/.venv/Scripts/python.exe -m unittest discover -s services/vision/tests -v
-services/vision/.venv/Scripts/python.exe -m ruff check services/vision/vision services/vision/tests
-```
+Xem hướng dẫn đẩy toàn bộ hệ thống lên Server VPS + cấu hình SePay Webhook tại [docs/deploy-vps.md](docs/deploy-vps.md).

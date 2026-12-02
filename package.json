@@ -10,6 +10,7 @@
     "gate:run": "node scripts/gate.mjs run",
     "gate:preflight": "node scripts/gate.mjs preflight",
     "vision:run": "node scripts/gate.mjs run",
+    "vision:server": "cmd /c \"cd services\\vision && .venv\\Scripts\\python.exe -m vision.http_server --settings config/gate.example.json\"",
     "test:e2e": "playwright test --config playwright.config.ts",
     "test:browser:install": "playwright install chromium",
     "lint:e2e": "eslint playwright.config.ts tests/e2e/**/*.ts",

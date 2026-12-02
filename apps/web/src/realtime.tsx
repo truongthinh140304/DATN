@@ -25,7 +25,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       return;
     }
     setStatus("connecting");
-    const socket = io(API_BASE_URL, {
+    const socket = io(API_BASE_URL || undefined, {
       transports: ["websocket"],
       auth: { token },
       reconnection: true,

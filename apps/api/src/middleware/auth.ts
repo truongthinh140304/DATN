@@ -33,6 +33,25 @@ export function signAccessToken(user: AuthUser) {
   );
 }
 
+export async function verifyAccessTokenToUser(
+  token: string,
+): Promise<AuthUser> {
+  try {
+    const payload = jwt.verify(token, env.JWT_ACCESS_SECRET) as TokenPayload;
+    const user = await prisma.user.findUnique({
+      where: { id: payload.sub },
+      select: { id: true, email: true, role: true, isActive: true },
+    });
+    if (!user || !user.isActive) {
+      throw new AppError(401, "Invalid account");
+    }
+    return { id: user.id, email: user.email, role: user.role };
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    throw new AppError(401, "Invalid token");
+  }
+}
+
 export async function requireAuth(
   req: Request,
   _res: Response,
@@ -45,17 +64,10 @@ export async function requireAuth(
   if (!token) return next(new AppError(401, "Authentication required"));
 
   try {
-    const payload = jwt.verify(token, env.JWT_ACCESS_SECRET) as TokenPayload;
-    const user = await prisma.user.findUnique({
-      where: { id: payload.sub },
-      select: { id: true, email: true, role: true, isActive: true },
-    });
-    if (!user || !user.isActive)
-      return next(new AppError(401, "Invalid account"));
-    req.user = { id: user.id, email: user.email, role: user.role };
+    req.user = await verifyAccessTokenToUser(token);
     return next();
-  } catch {
-    return next(new AppError(401, "Invalid token"));
+  } catch (error) {
+    return next(error);
   }
 }
 

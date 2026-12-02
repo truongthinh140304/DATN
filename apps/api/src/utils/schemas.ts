@@ -14,9 +14,10 @@ export const vehicleBody = z.object({
     .min(4)
     .max(20)
     .transform((value) => value.toUpperCase()),
-  type: z.enum(["MOTORBIKE", "CAR", "OTHER"]).default("CAR"),
+  type: z.literal("CAR").default("CAR"),
   brand: z.string().trim().max(80).optional(),
   color: z.string().trim().max(40).optional(),
+  isActive: z.boolean().optional(),
 });
 
 export const lotBody = z.object({
@@ -24,5 +25,15 @@ export const lotBody = z.object({
   address: z.string().trim().min(3).max(255),
   description: z.string().trim().max(500).optional(),
   capacity: z.coerce.number().int().min(1).max(10_000).default(20),
+  hourlyRate: z.coerce.number().int().min(1000).max(10_000_000).default(20000),
+  overstayRatePerHour: z.coerce
+    .number()
+    .int()
+    .min(1000)
+    .max(10_000_000)
+    .default(30000),
+  gracePeriodMinutes: z.coerce.number().int().min(0).max(120).default(10),
+  earlyCheckInMinutes: z.coerce.number().int().min(0).max(120).default(10),
+  paymentHoldMinutes: z.coerce.number().int().min(1).max(60).default(10),
   isActive: z.boolean().optional(),
 });

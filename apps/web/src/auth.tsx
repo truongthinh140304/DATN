@@ -22,8 +22,8 @@ type Registration = Credentials & { fullName: string };
 type AuthContextValue = {
   user: User | null;
   checkingSession: boolean;
-  login: (credentials: Credentials) => Promise<void>;
-  register: (details: Registration) => Promise<void>;
+  login: (credentials: Credentials) => Promise<User>;
+  register: (details: Registration) => Promise<User>;
   logout: () => void;
 };
 
@@ -62,6 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAccessToken(result.accessToken);
     const profile = await apiRequest<{ user: User }>("/api/auth/me");
     setUser(profile.user);
+    return profile.user;
   }, []);
 
   const register = useCallback(async (details: Registration) => {
@@ -72,6 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAccessToken(result.accessToken);
     const profile = await apiRequest<{ user: User }>("/api/auth/me");
     setUser(profile.user);
+    return profile.user;
   }, []);
 
   const value = useMemo(
